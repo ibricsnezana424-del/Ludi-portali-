@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ludi portali</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10132b;color:white;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-weight:800;text-shadow:0 2px 5px #000}
+.pill{background:#141b3bd9;border:1px solid #ffffff35;border-radius:14px;padding:8px 12px}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#11142ac9,#11142a85);padding:22px}
+.panel{max-width:420px;width:100%;text-align:center;background:#171d42f2;border:2px solid #ffffff35;border-radius:26px;padding:24px;box-shadow:0 18px 50px #0008}
+h1{font-size:clamp(32px,9vw,54px);line-height:1;margin:8px 0 12px;color:#ffe66d;text-shadow:0 4px 0 #a45bff}
+p{line-height:1.45;color:#e1e5ff}
+button{border:0;border-radius:18px;background:linear-gradient(135deg,#ffcf3a,#ff7b43);color:#25163b;font-size:20px;font-weight:900;padding:14px 24px;box-shadow:0 5px 0 #a74c3a;cursor:pointer}
+.small{font-size:13px;opacity:.8}
+#jump{position:fixed;right:20px;bottom:22px;width:92px;height:92px;border-radius:50%;font-size:16px;background:linear-gradient(135deg,#65f2ff,#8e70ff);box-shadow:0 6px 0 #3b399c;display:none}
+</style></head><body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="pill">⭐ <span id="stars">0</span></div><div class="pill">🏆 <span id="score">0</span></div><div class="pill">BEST <span id="best">0</span></div></div>
+<button id="jump">SKOČI!</button>
+<div id="overlay"><div class="panel"><div style="font-size:44px">🌀 🐉 ✨</div><h1>LUDI<br>PORTALI</h1><p>Preskači prepreke, skupljaj zvezdice i prolazi kroz magične portale! Koliko daleko možeš?</p><button id="start">IGRAJ!</button><p class="small">Dodirni ekran ili dugme SKOČI da skočiš.</p></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),overlay=document.getElementById('overlay'),start=document.getElementById('start'),jumpBtn=document.getElementById('jump');
+let W,H,scale,run=false,dead=false,frame=0,score=0,stars=0,speed=5,player,obs=[],coins=[],particles=[],portal=null,bgHue=245;
+let best=+(localStorage.getItem('ludi_portali_best')||0);document.getElementById('best').textContent=best;
+function resize(){W=innerWidth;H=innerHeight;scale=Math.min(devicePixelRatio||1,2);c.width=W*scale;c.height=H*scale;ctx.setTransform(scale,0,0,scale,0,0);if(!player)reset();}
+addEventListener('resize',resize);
+function ground(){return H*.78}
+function reset(){frame=0;score=0;stars=0;speed=5;obs=[];coins=[];particles=[];portal=null;player={x:W*.18,y:ground()-58,w:42,h:58,vy:0,grounded:true};updateHud()}
+function updateHud(){document.getElementById('score').textContent=Math.floor(score);document.getElementById('stars').textContent=stars}
+function startGame(){reset();run=true;dead=false;overlay.style.display='none';jumpBtn.style.display='block'}
+function jump(){if(!run){if(dead)startGame();return}if(player.grounded){player.vy=-H*.022-4;player.grounded=false;for(let i=0;i<7;i++)particles.push({x:player.x+20,y:ground()-5,vx:(Math.random()-.5)*4,vy:-Math.random()*4,life:22,color:'#9bf7ff'})}}
+function endGame(){run=false;dead=true;jumpBtn.style.display='none';best=Math.max(best,Math.floor(score));localStorage.setItem('ludi_portali_best',best);document.getElementById('best').textContent=best;overlay.style.display='grid';overlay.querySelector('h1').innerHTML='KRAJ IGRE!';overlay.querySelector('p').innerHTML=`Rezultat: <b>${Math.floor(score)}</b> · Zvezdice: <b>${stars}</b><br>Najbolji rezultat: ${best}`;start.textContent='IGRAJ PONOVO'}
+start.addEventListener('click',startGame);jumpBtn.addEventListener('pointerdown',e=>{e.preventDefault();jump()});c.addEventListener('pointerdown',e=>{if(run)jump()});addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump()}});
+function rounded(x,y,w,h,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function draw(){
+ctx.clearRect(0,0,W,H);
+let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#171b48');g.addColorStop(.58,'#523c91');g.addColorStop(1,'#ff9b79');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+// twinkling stars
+for(let i=0;i<45;i++){let x=(i*137-frame*.18)%W;if(x<0)x+=W;let y=(i*71)%Math.max(100,H*.55);ctx.globalAlpha=.35+.45*Math.sin(frame*.04+i);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,(i%3)+.5,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+// distant hills
+ctx.fillStyle='#353a7d';ctx.beginPath();ctx.moveTo(0,ground());for(let x=0;x<=W+30;x+=30)ctx.lineTo(x,ground()-70-Math.sin((x+frame*.4)/90)*35);ctx.lineTo(W,ground());ctx.fill();
+// ground
+ctx.fillStyle='#22264f';ctx.fillRect(0,ground(),W,H-ground());ctx.strokeStyle='#6b6fe0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,ground());ctx.lineTo(W,ground());ctx.stroke();
+for(let x=-(frame*speed*.8%70);x<W;x+=70){ctx.fillStyle='#4c528a';ctx.fillRect(x,ground()+22,35,4)}
+// portal
+if(portal){ctx.save();ctx.translate(portal.x,ground()-55);ctx.strokeStyle='#66f7ff';ctx.lineWidth=7;ctx.shadowColor='#b36cff';ctx.shadowBlur=22;ctx.beginPath();ctx.ellipse(0,0,25,55,0,0,Math.PI*2);ctx.stroke();ctx.restore()}
+// obstacles
+obs.forEach(o=>{if(o.type===0){rounded(o.x,ground()-o.h,o.w,o.h,10,'#ff5f88');rounded(o.x+7,ground()-o.h+8,o.w-14,10,5,'#ffc0d2');ctx.fillStyle='#8d315e';ctx.fillRect(o.x+8,ground()-8,o.w-16,8)}else{ctx.fillStyle='#9d75ff';ctx.beginPath();ctx.moveTo(o.x,ground());ctx.lineTo(o.x+o.w/2,ground()-o.h);ctx.lineTo(o.x+o.w,ground());ctx.closePath();ctx.fill();ctx.fillStyle='#d7c7ff';ctx.beginPath();ctx.arc(o.x+o.w/2,ground()-o.h+15,4,0,7);ctx.fill()}});
+// coins
+coins.forEach(a=>{ctx.save();ctx.translate(a.x,a.y+Math.sin(frame*.12+a.phase)*5);ctx.fillStyle='#ffe66d';ctx.shadowColor='#ffb300';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#fff8c2';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.stroke();ctx.restore()});
+// hero
+if(player){let x=player.x,y=player.y;ctx.save();ctx.translate(x,y);ctx.shadowColor='#67f6ff';ctx.shadowBlur=14;rounded(5,8,34,42,13,'#55e9ff');ctx.shadowBlur=0;rounded(9,0,30,25,12,'#ffcf57');ctx.fillStyle='#252957';ctx.beginPath();ctx.arc(17,12,3,0,7);ctx.arc(29,12,3,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(15,33);ctx.lineTo(29,33);ctx.stroke();ctx.fillStyle='#ff7b59';ctx.beginPath();ctx.moveTo(8,48);ctx.lineTo(0,58);ctx.lineTo(17,54);ctx.fill();ctx.beginPath();ctx.moveTo(31,48);ctx.lineTo(42,58);ctx.lineTo(25,54);ctx.fill();ctx.restore()}
+particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/22);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();ctx.globalAlpha=1});
+}
+function update(){
+if(run){frame++;score+=speed*.08;speed=Math.min(12,5+score/500);if(frame%Math.max(48,Math.floor(100-speed*3))===0)obs.push({x:W+40,w:28+Math.random()*22,h:32+Math.random()*40,type:Math.random()<.7?0:1});
+if(frame%95===0){let y=ground()-90-Math.random()*85;for(let i=0;i<4;i++)coins.push({x:W+40+i*34,y:y-Math.sin(i/3*Math.PI)*20,phase:Math.random()*6})}
+if(frame%530===0)portal={x:W+20};
+obs.forEach(o=>o.x-=speed);obs=obs.filter(o=>o.x>-80);
+coins.forEach(a=>a.x-=speed);coins=coins.filter(a=>a.x>-30);
+if(portal){portal.x-=speed;if(portal.x<player.x+60)portal=null}
+player.vy+=.72;player.y+=player.vy;if(player.y+player.h>=ground()){player.y=ground()-player.h;player.vy=0;player.grounded=true}
+obs.forEach(o=>{if(player.x+player.w-8>o.x&&player.x+8<o.x+o.w&&player.y+player.h-7>ground()-o.h)endGame()});
+coins=coins.filter(a=>{if(Math.abs(a.x-(player.x+player.w/2))<25&&Math.abs(a.y-(player.y+player.h/2))<35){stars++;for(let j=0;j<8;j++)particles.push({x:a.x,y:a.y,vx:(Math.random()-.5)*5,vy:-Math.random()*4,life:22,color:'#ffe66d'});return false}return true});
+}
+particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.life--});particles=particles.filter(p=>p.life>0);updateHud();draw();requestAnimationFrame(update)}
+resize();requestAnimationFrame(update);
+})();
+</script></body></html>
